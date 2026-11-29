@@ -387,8 +387,8 @@ class Details:
             raise ValidationException(
                 f"Order finish {bold(self.finish)} is not supported. "
                 f"Use {bold(constants.CardFinish.none)}, {bold(constants.CardFinish.holographic)}, "
-                f"{bold(constants.CardFinish.shards)}, or an MPC print type code such as "
-                f"{bold(constants.HOLOGRAPHIC_FRONT_CODE)}."
+                f"{bold(constants.CardFinish.shards)}, {bold(constants.CardFinish.fireball)}, "
+                f"or an MPC print type code such as {bold(constants.HOLOGRAPHIC_FRONT_CODE)}."
             )
         finish, foil = resolved
         object.__setattr__(self, "finish", finish)
@@ -420,6 +420,8 @@ class Details:
             return site.foil_dropdown_element_value
         if self.finish == constants.CardFinish.shards:
             return site.shards_dropdown_element_value
+        if self.finish == constants.CardFinish.fireball:
+            return site.fireball_dropdown_element_value
         return self.finish
 
     # region initialisation

@@ -488,7 +488,7 @@ class AutofillDriver:
 
     @exception_retry_skip_handler
     def is_user_authenticated(self) -> bool:
-        return len(self.driver.find_elements(By.XPATH, f'//a[@href="{self.target_site.value.logout_url}"]')) == 1
+        return len(self.driver.find_elements(By.XPATH, f'//a[contains(@href, "{self.target_site.value.logout_url_route}")]')) >= 1
 
     @exception_retry_skip_handler
     def authenticate(self) -> None:

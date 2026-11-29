@@ -72,6 +72,7 @@ class CardFinish(StrEnum):
     none = "none"
     holographic = "holographic"
     shards = "shards"
+    fireball = "fireball"
 
 
 class CardTags(StrEnum):
@@ -110,15 +111,17 @@ class ImageResizeMethods(Enum):
 #     ?unitno=<hidd_itemid>&attachno=<dro_paper_type value>&minPieces=18&pieces=<bracket>
 # on https://www.makeplayingcards.com/design/custom-blank-card.html
 # (Custom Game Cards, 63x88mm, product code PC140626-01, hidd_itemid C380050185D1C1AF).
-# Queried 2026-11-27 with attachno PA_014, the option value for "(S30) Standard Smooth",
-# at brackets 18, 36, 55, and 612. The same EffectNo values came back for S27 (PA_016),
-# S33 (PA_059), and M31 (PA_015):
+# Queried 2026-11-27 and again 2026-11-29 with attachno PA_014, the option value
+# for "(S30) Standard Smooth", at brackets 18, 36, 55, and 612. The same EffectNo
+# values came back for S27 (PA_016), S33 (PA_059), and M31 (PA_015):
 #   EF_055  "Holographic (front)"                         EffectGroup HOLOGRAPHIC
 #   EF_580  "Holographic silver foil shards (front)"      EffectGroup HGCSHARD
+#   EF_736  "Fireball holographic foil (front)"           EffectGroup HFHFFF
 # Selenium selects EffectNo. "Full color print" is the empty-value default and is not
 # in that response. P10 (PA_017) returned no print types.
 HOLOGRAPHIC_FRONT_CODE = "EF_055"
 SILVER_SHARDS_FRONT_CODE = "EF_580"
+FIREBALL_HOLOGRAPHIC_FRONT_CODE = "EF_736"
 
 _EFFECT_CODE = re.compile(r"EF_[0-9A-Z]+")
 _FINISH_ALIASES: dict[str, tuple[str, bool]] = {
@@ -134,6 +137,12 @@ _FINISH_ALIASES: dict[str, tuple[str, bool]] = {
     "holographic silver foil shards": (CardFinish.shards, True),
     "holographic silver foil shards (front)": (CardFinish.shards, True),
     "holographic silver foil shards front": (CardFinish.shards, True),
+    "fireball": (CardFinish.fireball, True),
+    "fireball holographic": (CardFinish.fireball, True),
+    "fireball holographic foil": (CardFinish.fireball, True),
+    "fireball holographic foil (front)": (CardFinish.fireball, True),
+    "fireball holographic foil front": (CardFinish.fireball, True),
+    "fireball holographic (front)": (CardFinish.fireball, True),
 }
 
 
@@ -156,6 +165,8 @@ def resolve_finish(finish: str, foil: bool) -> tuple[str, bool] | None:
         return CardFinish.holographic, True
     if code == SILVER_SHARDS_FRONT_CODE:
         return CardFinish.shards, True
+    if code == FIREBALL_HOLOGRAPHIC_FRONT_CODE:
+        return CardFinish.fireball, True
     if _EFFECT_CODE.fullmatch(code):
         return code, True
     return None
@@ -185,6 +196,7 @@ class TargetSite:
     print_type_dropdown_element_id: str = attr.ib(default="dro_product_effect")
     foil_dropdown_element_value: str = attr.ib(default=HOLOGRAPHIC_FRONT_CODE)
     shards_dropdown_element_value: str = attr.ib(default=SILVER_SHARDS_FRONT_CODE)
+    fireball_dropdown_element_value: str = attr.ib(default=FIREBALL_HOLOGRAPHIC_FRONT_CODE)
     cardstock_site_name_mapping: dict[Cardstocks, str] = attr.ib(
         default={cardstock: cardstock.value for cardstock in Cardstocks}
     )

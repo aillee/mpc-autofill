@@ -755,6 +755,17 @@ def _order_from_xml(xml: str) -> CardOrder:
         ("false", "EF_055", constants.CardFinish.holographic, True, constants.HOLOGRAPHIC_FRONT_CODE),
         ("false", "EF_581", "EF_581", True, "EF_581"),
         ("true", "holographic", constants.CardFinish.holographic, True, constants.HOLOGRAPHIC_FRONT_CODE),
+        ("false", "fireball", constants.CardFinish.fireball, True, constants.FIREBALL_HOLOGRAPHIC_FRONT_CODE),
+        ("false", "Fireball", constants.CardFinish.fireball, True, constants.FIREBALL_HOLOGRAPHIC_FRONT_CODE),
+        (
+            "false",
+            "Fireball holographic foil (front)",
+            constants.CardFinish.fireball,
+            True,
+            constants.FIREBALL_HOLOGRAPHIC_FRONT_CODE,
+        ),
+        ("false", "EF_736", constants.CardFinish.fireball, True, constants.FIREBALL_HOLOGRAPHIC_FRONT_CODE),
+        ("true", "fireball holographic", constants.CardFinish.fireball, True, constants.FIREBALL_HOLOGRAPHIC_FRONT_CODE),
     ],
 )
 def test_finish_xml(foil, finish, expected_finish, expected_foil, expected_print_type):
@@ -777,9 +788,14 @@ def test_finish_overrides_foil_for_combining():
     named_holographic = _order_from_xml(_order_xml(foil="false", finish="holographic", quantity=2))
     shards = _order_from_xml(_order_xml(foil="false", finish="shards", quantity=2))
     same_code = _order_from_xml(_order_xml(foil="false", finish="EF_580", quantity=2))
+    fireball = _order_from_xml(_order_xml(foil="false", finish="fireball", quantity=2))
+    fireball_code = _order_from_xml(_order_xml(foil="false", finish="EF_736", quantity=2))
     assert holographic.is_combinable(named_holographic)
     assert shards.is_combinable(same_code)
+    assert fireball.is_combinable(fireball_code)
     assert not holographic.is_combinable(shards)
+    assert not holographic.is_combinable(fireball)
+    assert not shards.is_combinable(fireball)
 
 
 def test_invalid_finish(input_enter):
@@ -790,6 +806,11 @@ def test_invalid_finish(input_enter):
 def test_plastic_stock_rejects_shards(input_enter):
     with pytest.raises(ValidationException):
         _order_from_xml(_order_xml(foil="false", finish="shards", stock="(P10) Plastic"))
+
+
+def test_plastic_stock_rejects_fireball(input_enter):
+    with pytest.raises(ValidationException):
+        _order_from_xml(_order_xml(foil="false", finish="fireball", stock="(P10) Plastic"))
 
 
 def test_split_and_offset_keep_finish(monkeypatch, monkeypatch_project_max_size):
@@ -885,6 +906,7 @@ def test_define_project_selects_configured_print_type(monkeypatch):
 
     shards = CardOrder(details=Details(quantity=3, stock=constants.Cardstocks.S30, finish="shards"))
     holographic = CardOrder(details=Details(quantity=3, stock=constants.Cardstocks.S30, foil=True))
+    fireball = CardOrder(details=Details(quantity=3, stock=constants.Cardstocks.S30, finish="fireball"))
     plain = CardOrder(details=Details(quantity=3, stock=constants.Cardstocks.S30, foil=False))
 
     shards_selection = run(shards, constants.TargetSites.MakePlayingCards)
@@ -894,6 +916,12 @@ def test_define_project_selects_configured_print_type(monkeypatch):
     holographic_selection = run(holographic, constants.TargetSites.MakePlayingCards)
     assert ("value", constants.HOLOGRAPHIC_FRONT_CODE) in holographic_selection
     assert ("value", constants.SILVER_SHARDS_FRONT_CODE) not in holographic_selection
+    assert ("value", constants.FIREBALL_HOLOGRAPHIC_FRONT_CODE) not in holographic_selection
+
+    fireball_selection = run(fireball, constants.TargetSites.MakePlayingCards)
+    assert ("value", constants.FIREBALL_HOLOGRAPHIC_FRONT_CODE) in fireball_selection
+    assert ("value", constants.SILVER_SHARDS_FRONT_CODE) not in fireball_selection
+    assert ("value", constants.HOLOGRAPHIC_FRONT_CODE) not in fireball_selection
 
     plain_values = [value for kind, value in run(plain, constants.TargetSites.MakePlayingCards) if kind == "value"]
     assert plain_values == ["18"]
