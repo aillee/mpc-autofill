@@ -11,6 +11,10 @@ from selenium.webdriver.firefox.options import Options as FirefoxOptions
 
 def get_chrome_driver(headless: bool = False, binary_location: Optional[str] = None) -> Chrome:
     options = ChromeOptions()
+    import os as _os
+    _profile = _os.environ.get("MPC_AUTOFILL_CHROME_PROFILE")
+    if _profile:
+        options.add_argument(f"--user-data-dir={_profile}")
     options.add_argument("--no-sandbox")
     options.add_argument("--log-level=3")
     options.add_argument("--disable-dev-shm-usage")
