@@ -12,6 +12,21 @@ from selenium.webdriver.firefox.options import Options as FirefoxOptions
 def get_chrome_driver(headless: bool = False, binary_location: Optional[str] = None) -> Chrome:
     options = ChromeOptions()
     import os as _os
+    _debugger = _os.environ.get("MPC_AUTOFILL_CHROME_DEBUGGER")
+    if _debugger:
+        # Attach to an already-running, already-signed-in Chrome (do not launch a second profile).
+        options.add_experimental_option("debuggerAddress", _debugger)
+        _kwargs = {}
+        _driver_path = _os.environ.get("MPC_AUTOFILL_CHROMEDRIVER")
+        if _driver_path:
+            from selenium.webdriver.chrome.service import Service as _Service
+            _kwargs["service"] = _Service(_driver_path)
+        driver = Chrome(options=options, **_kwargs)
+        try:
+            driver.set_network_conditions(offline=False, latency=5, throughput=5 * 125000)
+        except Exception:
+            pass
+        return driver
     _profile = _os.environ.get("MPC_AUTOFILL_CHROME_PROFILE")
     if _profile:
         options.add_argument(f"--user-data-dir={_profile}")

@@ -65,11 +65,16 @@ class AutofillDriver:
 
     def initialise_driver(self) -> None:
         try:
+            import os as _os
             driver = self.browser.value(headless=self.headless, binary_location=self.binary_location)  # type: ignore  # TODO
-            driver.set_window_size(1200, 900)
             driver.implicitly_wait(5)
-            driver.get(self.starting_url)
-            WebDriverWait(driver, 10).until(visibility_of_element_located((By.TAG_NAME, "body")))
+            # When attaching to an already-open, signed-in Chrome, do not navigate
+            # the current tab to a blank data: URL (that hides the Sign out header
+            # and makes the later auth check fail). Leave the existing tabs alone.
+            if not _os.environ.get("MPC_AUTOFILL_CHROME_DEBUGGER"):
+                driver.set_window_size(1200, 900)
+                driver.get(self.starting_url)
+                WebDriverWait(driver, 10).until(visibility_of_element_located((By.TAG_NAME, "body")))
             logger.info(
                 f"Successfully initialised {bold(self.browser.name)} driver "
                 f"targeting {bold(self.target_site.name)}.\n"
@@ -486,16 +491,86 @@ class AutofillDriver:
 
     # region authentication
 
+    def _is_google_account_popup(self) -> bool:
+        """The Google 'Continue as Allen' window must never be clicked or used for auth."""
+        try:
+            url = (self.driver.current_url or "").lower()
+            title = (self.driver.title or "").lower()
+        except Exception:
+            return False
+        return "accounts.google.com" in url or "continue as" in title
+
+    def _page_header_is_signed_in(self) -> bool:
+        """True when the MPC header shows Allen / Sign out, even on login.aspx."""
+        try:
+            html = (self.driver.page_source or "")
+        except Exception:
+            html = ""
+        low = html.lower()
+        if "sign out" in low or "logout.aspx" in low:
+            return True
+        # Fallback: visible header text
+        try:
+            body_text = (self.driver.find_element(By.TAG_NAME, "body").text or "")
+        except Exception:
+            body_text = ""
+        return "sign out" in body_text.lower() and "allen" in body_text.lower()
+
+    def _switch_to_signed_in_window(self) -> bool:
+        """Switch to an MPC tab whose header is signed in. Skip Google popups."""
+        try:
+            handles = list(self.driver.window_handles)
+        except Exception:
+            return False
+        current = None
+        try:
+            current = self.driver.current_window_handle
+        except Exception:
+            pass
+        order = [current] + [h for h in handles if h != current] if current else handles
+        for handle in order:
+            if handle is None:
+                continue
+            try:
+                self.driver.switch_to.window(handle)
+            except Exception:
+                continue
+            if self._is_google_account_popup():
+                continue
+            if self._page_header_is_signed_in():
+                return True
+        return False
+
     @exception_retry_skip_handler
     def is_user_authenticated(self) -> bool:
-        return len(self.driver.find_elements(By.XPATH, f'//a[contains(@href, "{self.target_site.value.logout_url_route}")]')) >= 1
+        return self._switch_to_signed_in_window()
 
     @exception_retry_skip_handler
     def authenticate(self) -> None:
+        # Already signed in (possibly on login.aspx with Sign out still in the header).
         if self.is_user_authenticated():
+            url = (self.driver.current_url or "").lower()
+            if "login.aspx" in url:
+                logger.info("Session is signed in (header has Sign out) but login.aspx is showing; opening Saved projects.")
+                self.driver.get(f"{self.target_site.value.saved_projects_url}")
+                time.sleep(1)
+            logger.info("Already signed in; continuing without a sign-in prompt.")
             return
-        logger.debug("Attempting to authenticate the user with the targeted site...")
+
+        # Try Saved projects before treating this as a signed-out session.
         action = self.action
+        logger.debug("Auth header not visible on the current tab; opening Saved projects to re-check...")
+        try:
+            self.driver.get(f"{self.target_site.value.saved_projects_url}")
+            time.sleep(1.5)
+        except Exception:
+            pass
+        if self.is_user_authenticated():
+            logger.info("Successfully signed in!")
+            return
+
+        # Only stop for a real sign-in wall (header lacks Sign out / Allen).
+        logger.debug("Attempting to authenticate the user with the targeted site...")
         self.driver.get(f"{self.target_site.value.login_url}")
         self.set_state(States.defining_order, "Awaiting user sign-in")
         logger.info(
